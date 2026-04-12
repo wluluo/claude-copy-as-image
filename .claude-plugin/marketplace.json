@@ -1,0 +1,13 @@
+{
+  "name": "chyroc-claude-copy-as-image",
+  "owner": {
+    "name": "chyroc"
+  },
+  "plugins": [
+    {
+      "name": "copy-as-image",
+      "source": ".",
+      "description": "Copy Claude's terminal output as a beautiful styled image to clipboard"
+    }
+  ]
+}

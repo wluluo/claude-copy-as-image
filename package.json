@@ -1,5 +1,5 @@
 {
-  "name": "claude-copy-as-image-plugin",
+  "name": "claude-copy-as-image",
   "version": "1.0.0",
   "description": "Claude Code plugin: copy terminal output as a beautiful image to clipboard",
   "license": "MIT",

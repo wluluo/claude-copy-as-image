@@ -1,4 +1,4 @@
-# claude-copy-as-image-plugin
+# claude-copy-as-image
 
 A Claude Code plugin that lets you copy Claude's terminal output as a beautiful styled image to your clipboard.
 
@@ -11,20 +11,21 @@ A Claude Code plugin that lets you copy Claude's terminal output as a beautiful 
 
 ## Install
 
+### From GitHub
+
+```bash
+/plugin marketplace add chyroc/claude-copy-as-image
+/plugin install copy-as-image@chyroc-claude-copy-as-image
+```
+
 ### Local development
 
 ```bash
-claude --plugin-dir /path/to/claude-copy-as-image-plugin
+git clone https://github.com/chyroc/claude-copy-as-image.git
+claude --plugin-dir ./claude-copy-as-image
 ```
 
 Then use `/copy-as-image` in your Claude Code session.
-
-### From marketplace (coming soon)
-
-```bash
-/plugin marketplace add your-org/claude-copy-as-image-plugin
-/plugin install copy-as-image@your-marketplace
-```
 
 ## Requirements
 

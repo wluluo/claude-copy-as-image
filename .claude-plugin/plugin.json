@@ -5,7 +5,8 @@
   "author": {
     "name": "chyroc"
   },
-  "homepage": "https://github.com/chyroc/claude-copy-as-image-plugin",
+  "homepage": "https://github.com/chyroc/claude-copy-as-image",
+  "repository": "https://github.com/chyroc/claude-copy-as-image",
   "license": "MIT",
   "keywords": ["screenshot", "clipboard", "image", "ansi", "terminal"]
 }

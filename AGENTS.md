@@ -216,11 +216,12 @@ so it can find locally installed fonts.
 ## Testing a Plugin Locally
 
 ```bash
-# Method 1: --plugin-dir flag (recommended for development)
-claude --plugin-dir /path/to/my-plugin
+# Method 1: clone and use --plugin-dir (recommended for development)
+git clone https://github.com/chyroc/claude-copy-as-image.git
+claude --plugin-dir ./claude-copy-as-image
 
 # Method 2: Test scripts directly
-echo "test input" | bun /path/to/my-plugin/scripts/main.ts
+echo "test input" | bun ./claude-copy-as-image/scripts/main.ts
 
 # Method 3: Validate plugin structure
 claude --debug  # shows plugin loading details
@@ -237,13 +238,13 @@ without restarting the session.
 
 ```json
 {
-  "name": "my-marketplace",
-  "owner": { "name": "Your Name" },
+  "name": "chyroc-claude-copy-as-image",
+  "owner": { "name": "chyroc" },
   "plugins": [
     {
-      "name": "my-plugin",
+      "name": "copy-as-image",
       "source": ".",
-      "description": "What it does"
+      "description": "Copy Claude's terminal output as a beautiful styled image to clipboard"
     }
   ]
 }
@@ -252,8 +253,8 @@ without restarting the session.
 2. Users install with:
 
 ```bash
-/plugin marketplace add your-org/your-repo
-/plugin install my-plugin@my-marketplace
+/plugin marketplace add chyroc/claude-copy-as-image
+/plugin install copy-as-image@chyroc-claude-copy-as-image
 ```
 
 ### Installation Scopes
