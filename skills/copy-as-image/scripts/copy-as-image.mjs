@@ -58,6 +58,85 @@ const GRADIENTS = {
 const ACTIVE_BG = GRADIENTS.midnight;
 
 // ═══════════════════════════════════════════════════════════════════════
+// Character Width & Word Wrap
+// ═══════════════════════════════════════════════════════════════════════
+
+/** Check if a character is a CJK (full-width) character */
+function isFullWidth(ch) {
+  const code = ch.codePointAt(0);
+  if (code === undefined) return false;
+  // CJK Unified Ideographs, CJK Extension A/B, CJK Compatibility, Hangul, Katakana, etc.
+  return (
+    (code >= 0x1100 && code <= 0x115f) ||   // Hangul Jamo
+    (code >= 0x2e80 && code <= 0x303e) ||   // CJK Radicals, Kangxi, Symbols
+    (code >= 0x3040 && code <= 0x33bf) ||   // Hiragana, Katakana, CJK Compat
+    (code >= 0x3400 && code <= 0x4dbf) ||   // CJK Extension A
+    (code >= 0x4e00 && code <= 0xa4cf) ||   // CJK Unified + Yi
+    (code >= 0xac00 && code <= 0xd7a3) ||   // Hangul Syllables
+    (code >= 0xf900 && code <= 0xfaff) ||   // CJK Compat Ideographs
+    (code >= 0xfe30 && code <= 0xfe6f) ||   // CJK Compat Forms
+    (code >= 0xff01 && code <= 0xff60) ||   // Fullwidth Latin
+    (code >= 0xffe0 && code <= 0xffe6) ||   // Fullwidth Signs
+    (code >= 0x20000 && code <= 0x2fa1f)    // CJK Extension B-F, Compat Supplement
+  );
+}
+
+/** Calculate the display width of a string (CJK = 2, others = 1) */
+function stringDisplayWidth(str) {
+  let w = 0;
+  for (const ch of str) {
+    w += isFullWidth(ch) ? 2 : 1;
+  }
+  return w;
+}
+
+/** Calculate display width of a line's spans */
+function lineDisplayWidth(spans) {
+  return spans.reduce((acc, s) => acc + stringDisplayWidth(s.text), 0);
+}
+
+/**
+ * Wrap a line's spans to fit within maxCols (in character units).
+ * Returns an array of span-arrays, one per wrapped line.
+ */
+function wrapSpans(spans, maxCols) {
+  if (lineDisplayWidth(spans) <= maxCols) return [spans];
+
+  const wrappedLines = [];
+  let currentLine = [];
+  let currentWidth = 0;
+
+  for (const span of spans) {
+    const chars = [...span.text];
+    let buf = "";
+    let bufWidth = 0;
+
+    for (const ch of chars) {
+      const chW = isFullWidth(ch) ? 2 : 1;
+      if (currentWidth + bufWidth + chW > maxCols) {
+        // Flush buffer to current line
+        if (buf) currentLine.push({ text: buf, color: span.color, bold: span.bold });
+        wrappedLines.push(currentLine);
+        currentLine = [];
+        currentWidth = 0;
+        buf = "";
+        bufWidth = 0;
+      }
+      buf += ch;
+      bufWidth += chW;
+    }
+
+    if (buf) {
+      currentLine.push({ text: buf, color: span.color, bold: span.bold });
+      currentWidth += bufWidth;
+    }
+  }
+
+  if (currentLine.length > 0) wrappedLines.push(currentLine);
+  return wrappedLines;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
 // Markdown Parser
 // ═══════════════════════════════════════════════════════════════════════
 
@@ -161,16 +240,27 @@ function textToSvg(text) {
   const dotR = 6;
   const dotStartX = 20;
   const dotSpacing = 20;
+  const maxCols = 100;       // max characters per line before wrapping
+  const charW = fontSize * 0.602;  // width of one character cell in px
 
-  const lines = parseMarkdown(text);
+  const rawLines = parseMarkdown(text);
 
   // Trim trailing empty lines
-  while (lines.length > 0 && lines[lines.length - 1].spans.every((s) => s.text.trim() === "")) lines.pop();
+  while (rawLines.length > 0 && rawLines[rawLines.length - 1].spans.every((s) => s.text.trim() === "")) rawLines.pop();
 
-  const charW = fontSize * 0.6;
-  const maxLen = Math.max(1, ...lines.map((l) => l.spans.reduce((a, s) => a + s.text.length, 0)));
+  // Apply word wrap to all lines
+  const lines = [];
+  for (const line of rawLines) {
+    const wrapped = wrapSpans(line.spans, maxCols);
+    for (const wrappedSpans of wrapped) {
+      lines.push({ spans: wrappedSpans, isCode: line.isCode });
+    }
+  }
 
-  const cardW = Math.max(400, Math.ceil(maxLen * charW + codePadX * 2));
+  const maxDisplayW = Math.max(1, ...lines.map((l) => lineDisplayWidth(l.spans)));
+  const contentW = Math.ceil(maxDisplayW * charW);
+
+  const cardW = Math.max(400, contentW + codePadX * 2);
   const cardH = lines.length * lineHeight + codePadTop + codePadBottom;
   const totalW = cardW + outerPad * 2;
   const totalH = cardH + outerPad * 2;
