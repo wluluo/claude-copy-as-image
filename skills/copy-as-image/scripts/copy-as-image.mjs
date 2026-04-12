@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * copy-as-image: Convert plain text to a beautiful terminal-style PNG image and copy to clipboard.
+ * copy-as-image: Convert markdown text to a beautiful Carbon/Ray.so style PNG and copy to clipboard.
  *
  * Usage:
  *   node copy-as-image.mjs /path/to/text-file.txt
  *   echo "Hello World" | node copy-as-image.mjs
  *
- * Pipeline: text (file or stdin) → markdown render → SVG → PNG (@resvg/resvg-js) → clipboard
+ * Pipeline: text (file or stdin) → markdown parse → SVG (with shadow, gradient, window chrome) → PNG → clipboard
  */
 
 import { Resvg } from "@resvg/resvg-js";
@@ -16,210 +16,231 @@ import { join } from "path";
 import { execSync } from "child_process";
 
 // ═══════════════════════════════════════════════════════════════════════
-// Theme Colors (dark terminal style)
+// One Dark Theme
 // ═══════════════════════════════════════════════════════════════════════
 
 const THEME = {
-  bg: { r: 30, g: 30, b: 30 },
-  fg: { r: 229, g: 229, b: 229 },
-  heading: { r: 86, g: 156, b: 255 },     // blue
-  bold: { r: 255, g: 255, b: 255 },       // white
-  code: { r: 206, g: 145, b: 120 },       // orange/brown
-  codeBlock: { r: 40, g: 40, b: 40 },     // slightly lighter bg
-  codeFg: { r: 212, g: 212, b: 212 },     // light gray
-  bullet: { r: 86, g: 156, b: 255 },      // blue
-  link: { r: 75, g: 178, b: 218 },        // cyan
-  dim: { r: 128, g: 128, b: 128 },        // gray
-  keyword: { r: 86, g: 156, b: 255 },     // blue (language keywords)
-  string: { r: 152, g: 195, b: 121 },     // green
-  comment: { r: 106, g: 115, b: 125 },    // dim gray
+  // Card
+  cardBg:    "#282c34",
+  titleBar:  "#21252b",
+  // Text
+  fg:        "#abb2bf",
+  heading:   "#61afef",
+  bold:      "#e5c07b",
+  code:      "#d19a66",
+  codeFg:    "#abb2bf",
+  codeBg:    "#2c313a",
+  bullet:    "#c678dd",
+  link:      "#56b6c2",
+  dim:       "#5c6370",
+  string:    "#98c379",
+  keyword:   "#c678dd",
+  // Traffic lights
+  red:       "#ff5f57",
+  yellow:    "#febc2e",
+  green:     "#28c840",
+  redStroke: "#e0443e",
+  yellowStroke: "#dea123",
+  greenStroke:  "#14ae46",
 };
 
+// Background gradient presets
+const GRADIENTS = {
+  midnight: { from: "#0f0c29", via: "#302b63", to: "#24243e" },
+  breeze:   { from: "#0ea5e9", to: "#6366f1" },
+  candy:    { from: "#7928ca", to: "#ff0080" },
+  sunset:   { from: "#f97316", via: "#ef4444", to: "#ec4899" },
+  meadow:   { from: "#22c55e", to: "#0ea5e9" },
+  ocean:    { from: "#667eea", to: "#764ba2" },
+  aurora:   { from: "#10b981", via: "#3b82f6", to: "#8b5cf6" },
+};
+
+const ACTIVE_BG = GRADIENTS.midnight;
+
 // ═══════════════════════════════════════════════════════════════════════
-// Simple Markdown → Styled Lines Parser
+// Markdown Parser
 // ═══════════════════════════════════════════════════════════════════════
 
 function escapeXml(s) {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
 
-function rgbStr(c) {
-  return `rgb(${c.r}, ${c.g}, ${c.b})`;
-}
-
-/**
- * Parse markdown text into an array of lines, each line is an array of
- * { text, color, bold } spans. Handles headings, bold, inline code,
- * code blocks, bullet lists, and plain text.
- */
 function parseMarkdown(text) {
   const rawLines = text.split("\n");
   const result = [];
   let inCodeBlock = false;
 
   for (const line of rawLines) {
-    // Code block toggle
     if (line.trimStart().startsWith("```")) {
       inCodeBlock = !inCodeBlock;
-      result.push([{ text: line, color: THEME.dim, bold: false }]);
+      result.push({ spans: [{ text: line, color: THEME.dim, bold: false }], isCode: true });
       continue;
     }
 
-    // Inside code block — use code colors
     if (inCodeBlock) {
-      result.push([{ text: line, color: THEME.codeFg, bold: false }]);
+      result.push({ spans: [{ text: line, color: THEME.codeFg, bold: false }], isCode: true });
       continue;
     }
 
-    // Heading
     const headingMatch = line.match(/^(#{1,6})\s+(.*)/);
     if (headingMatch) {
-      result.push([{ text: line, color: THEME.heading, bold: true }]);
+      result.push({ spans: [{ text: line, color: THEME.heading, bold: true }], isCode: false });
       continue;
     }
 
-    // Bullet list
     const bulletMatch = line.match(/^(\s*)([-*•])\s+(.*)/);
     if (bulletMatch) {
       const [, indent, bullet, rest] = bulletMatch;
-      const spans = [
-        { text: indent + bullet + " ", color: THEME.bullet, bold: false },
-        ...parseInlineFormatting(rest),
-      ];
-      result.push(spans);
+      result.push({
+        spans: [{ text: indent + bullet + " ", color: THEME.bullet, bold: false }, ...parseInline(rest)],
+        isCode: false,
+      });
       continue;
     }
 
-    // Numbered list
     const numMatch = line.match(/^(\s*)(\d+\.)\s+(.*)/);
     if (numMatch) {
       const [, indent, num, rest] = numMatch;
-      const spans = [
-        { text: indent + num + " ", color: THEME.bullet, bold: false },
-        ...parseInlineFormatting(rest),
-      ];
-      result.push(spans);
+      result.push({
+        spans: [{ text: indent + num + " ", color: THEME.bullet, bold: false }, ...parseInline(rest)],
+        isCode: false,
+      });
       continue;
     }
 
-    // Regular line with inline formatting
     if (line.trim() === "") {
-      result.push([{ text: "", color: THEME.fg, bold: false }]);
+      result.push({ spans: [{ text: "", color: THEME.fg, bold: false }], isCode: false });
     } else {
-      result.push(parseInlineFormatting(line));
+      result.push({ spans: parseInline(line), isCode: false });
     }
   }
-
   return result;
 }
 
-/**
- * Parse inline markdown: **bold**, `inline code`, [links](url)
- */
-function parseInlineFormatting(text) {
+function parseInline(text) {
   const spans = [];
   let i = 0;
-
   while (i < text.length) {
-    // Bold: **text** or __text__
     if ((text[i] === "*" && text[i + 1] === "*") || (text[i] === "_" && text[i + 1] === "_")) {
       const marker = text.slice(i, i + 2);
       const end = text.indexOf(marker, i + 2);
-      if (end !== -1) {
-        spans.push({ text: text.slice(i + 2, end), color: THEME.bold, bold: true });
-        i = end + 2;
-        continue;
-      }
+      if (end !== -1) { spans.push({ text: text.slice(i + 2, end), color: THEME.bold, bold: true }); i = end + 2; continue; }
     }
-
-    // Inline code: `text`
     if (text[i] === "`") {
       const end = text.indexOf("`", i + 1);
-      if (end !== -1) {
-        spans.push({ text: text.slice(i, end + 1), color: THEME.code, bold: false });
-        i = end + 1;
-        continue;
-      }
+      if (end !== -1) { spans.push({ text: text.slice(i, end + 1), color: THEME.code, bold: false }); i = end + 1; continue; }
     }
-
-    // Link: [text](url) — just show the text part in link color
     if (text[i] === "[") {
-      const closeBracket = text.indexOf("]", i);
-      if (closeBracket !== -1 && text[closeBracket + 1] === "(") {
-        const closeParen = text.indexOf(")", closeBracket + 2);
-        if (closeParen !== -1) {
-          spans.push({ text: text.slice(i + 1, closeBracket), color: THEME.link, bold: false });
-          i = closeParen + 1;
-          continue;
-        }
+      const cb = text.indexOf("]", i);
+      if (cb !== -1 && text[cb + 1] === "(") {
+        const cp = text.indexOf(")", cb + 2);
+        if (cp !== -1) { spans.push({ text: text.slice(i + 1, cb), color: THEME.link, bold: false }); i = cp + 1; continue; }
       }
     }
-
-    // Plain text — consume until next special char
     const start = i;
-    while (i < text.length && text[i] !== "*" && text[i] !== "_" && text[i] !== "`" && text[i] !== "[") {
-      i++;
-    }
-    if (i > start) {
-      spans.push({ text: text.slice(start, i), color: THEME.fg, bold: false });
-    }
+    while (i < text.length && text[i] !== "*" && text[i] !== "_" && text[i] !== "`" && text[i] !== "[") i++;
+    if (i > start) spans.push({ text: text.slice(start, i), color: THEME.fg, bold: false });
   }
-
-  if (spans.length === 0) {
-    spans.push({ text: text, color: THEME.fg, bold: false });
-  }
+  if (spans.length === 0) spans.push({ text, color: THEME.fg, bold: false });
   return spans;
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// SVG Renderer
+// SVG Renderer (Carbon/Ray.so style)
 // ═══════════════════════════════════════════════════════════════════════
 
 function textToSvg(text) {
   const fontSize = 14;
   const lineHeight = 22;
-  const paddingX = 48;
-  const paddingY = 48;
-  const borderRadius = 16;
+  const codePadX = 24;       // padding inside the card
+  const codePadTop = 52;     // below title bar
+  const codePadBottom = 24;
+  const outerPad = 64;       // gradient background padding around card
+  const cardRadius = 12;
+  const titleBarH = 40;
+  const dotR = 6;
+  const dotStartX = 20;
+  const dotSpacing = 20;
 
   const lines = parseMarkdown(text);
 
   // Trim trailing empty lines
-  while (lines.length > 0 && lines[lines.length - 1].every((s) => s.text.trim() === "")) {
-    lines.pop();
+  while (lines.length > 0 && lines[lines.length - 1].spans.every((s) => s.text.trim() === "")) lines.pop();
+
+  const charW = fontSize * 0.6;
+  const maxLen = Math.max(1, ...lines.map((l) => l.spans.reduce((a, s) => a + s.text.length, 0)));
+
+  const cardW = Math.max(400, Math.ceil(maxLen * charW + codePadX * 2));
+  const cardH = lines.length * lineHeight + codePadTop + codePadBottom;
+  const totalW = cardW + outerPad * 2;
+  const totalH = cardH + outerPad * 2;
+
+  // 2x for retina
+  const svgW = totalW * 2;
+  const svgH = totalH * 2;
+
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${svgH}" viewBox="0 0 ${totalW} ${totalH}">\n`;
+
+  // --- Defs: gradient background + card shadow ---
+  svg += `  <defs>\n`;
+
+  // Background gradient
+  if (ACTIVE_BG.via) {
+    svg += `    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">\n`;
+    svg += `      <stop offset="0%" stop-color="${ACTIVE_BG.from}"/>\n`;
+    svg += `      <stop offset="50%" stop-color="${ACTIVE_BG.via}"/>\n`;
+    svg += `      <stop offset="100%" stop-color="${ACTIVE_BG.to}"/>\n`;
+    svg += `    </linearGradient>\n`;
+  } else {
+    svg += `    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">\n`;
+    svg += `      <stop offset="0%" stop-color="${ACTIVE_BG.from}"/>\n`;
+    svg += `      <stop offset="100%" stop-color="${ACTIVE_BG.to}"/>\n`;
+    svg += `    </linearGradient>\n`;
   }
 
-  const charWidthEstimate = fontSize * 0.6;
-  const maxLineLength = Math.max(
-    1,
-    ...lines.map((spans) => spans.reduce((acc, s) => acc + s.text.length, 0))
-  );
+  // Card drop shadow
+  svg += `    <filter id="shadow" x="-15%" y="-10%" width="130%" height="130%">\n`;
+  svg += `      <feDropShadow dx="0" dy="16" stdDeviation="28" flood-color="#000000" flood-opacity="0.5"/>\n`;
+  svg += `    </filter>\n`;
 
-  // 2x dimensions for retina, viewBox at 1x
-  const width = Math.ceil(maxLineLength * charWidthEstimate + paddingX * 2) * 2;
-  const height = (lines.length * lineHeight + paddingY * 2) * 2;
+  svg += `  </defs>\n`;
 
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width / 2} ${height / 2}">\n`;
-  svg += `  <rect width="100%" height="100%" fill="${rgbStr(THEME.bg)}" rx="${borderRadius}" ry="${borderRadius}"/>\n`;
+  // --- Layer 1: Gradient background ---
+  svg += `  <rect width="${totalW}" height="${totalH}" fill="url(#bg-grad)"/>\n`;
+
+  // --- Layer 2: Card with shadow ---
+  svg += `  <rect x="${outerPad}" y="${outerPad}" width="${cardW}" height="${cardH}" rx="${cardRadius}" ry="${cardRadius}" fill="${THEME.cardBg}" filter="url(#shadow)"/>\n`;
+
+  // --- Layer 3: Title bar ---
+  // Title bar bg (top rounded, bottom flat)
+  svg += `  <rect x="${outerPad}" y="${outerPad}" width="${cardW}" height="${titleBarH}" rx="${cardRadius}" ry="${cardRadius}" fill="${THEME.titleBar}"/>\n`;
+  svg += `  <rect x="${outerPad}" y="${outerPad + cardRadius}" width="${cardW}" height="${titleBarH - cardRadius}" fill="${THEME.titleBar}"/>\n`;
+
+  // Traffic lights
+  const dotY = outerPad + titleBarH / 2;
+  const dotBaseX = outerPad + dotStartX + dotR;
+  svg += `  <circle cx="${dotBaseX}" cy="${dotY}" r="${dotR}" fill="${THEME.red}" stroke="${THEME.redStroke}" stroke-width="0.5"/>\n`;
+  svg += `  <circle cx="${dotBaseX + dotSpacing}" cy="${dotY}" r="${dotR}" fill="${THEME.yellow}" stroke="${THEME.yellowStroke}" stroke-width="0.5"/>\n`;
+  svg += `  <circle cx="${dotBaseX + dotSpacing * 2}" cy="${dotY}" r="${dotR}" fill="${THEME.green}" stroke="${THEME.greenStroke}" stroke-width="0.5"/>\n`;
+
+  // --- Layer 4: Code/text content ---
+  const textBaseX = outerPad + codePadX;
+  const textBaseY = outerPad + codePadTop;
+
   svg += `  <style>\n`;
-  svg += `    text { font-family: 'Fira Code', Menlo, Monaco, 'Courier New', monospace; font-size: ${fontSize}px; white-space: pre; }\n`;
+  svg += `    .code-text { font-family: Menlo, Monaco, 'Courier New', monospace; font-size: ${fontSize}px; white-space: pre; }\n`;
   svg += `    .b { font-weight: bold; }\n`;
   svg += `  </style>\n`;
 
-  for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
-    const spans = lines[lineIndex];
-    const y = paddingY + (lineIndex + 1) * lineHeight - (lineHeight - fontSize) / 2;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const y = textBaseY + (i + 1) * lineHeight - (lineHeight - fontSize) / 2;
 
-    svg += `  <text x="${paddingX}" y="${y}" xml:space="preserve">`;
-    for (const span of spans) {
+    svg += `  <text class="code-text" x="${textBaseX}" y="${y}" xml:space="preserve">`;
+    for (const span of line.spans) {
       if (!span.text) continue;
-      const boldClass = span.bold ? ' class="b"' : "";
-      svg += `<tspan fill="${rgbStr(span.color)}"${boldClass}>${escapeXml(span.text)}</tspan>`;
+      const boldCls = span.bold ? ' class="b"' : "";
+      svg += `<tspan fill="${span.color}"${boldCls}>${escapeXml(span.text)}</tspan>`;
     }
     svg += `</text>\n`;
   }
@@ -229,67 +250,37 @@ function textToSvg(text) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// SVG → PNG (via @resvg/resvg-js)
+// SVG → PNG
 // ═══════════════════════════════════════════════════════════════════════
 
 function findSystemFonts() {
-  // Common monospace font paths by platform
   const candidates = process.platform === "darwin"
-    ? [
-        "/System/Library/Fonts/Menlo.ttc",
-        "/System/Library/Fonts/Courier.ttc",
-        "/System/Library/Fonts/Supplemental/Courier New.ttf",
-        "/System/Library/Fonts/Monaco.ttf",
-      ]
-    : [
-        // Linux common paths
-        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
-        "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
-        "/usr/share/fonts/truetype/ubuntu/UbuntuMono-R.ttf",
-      ];
-
+    ? ["/System/Library/Fonts/Menlo.ttc", "/System/Library/Fonts/Courier.ttc", "/System/Library/Fonts/Supplemental/Courier New.ttf"]
+    : ["/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", "/usr/share/fonts/TTF/DejaVuSansMono.ttf", "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf", "/usr/share/fonts/truetype/ubuntu/UbuntuMono-R.ttf"];
   const found = [];
-  for (const path of candidates) {
-    if (existsSync(path)) found.push(readFileSync(path));
-  }
+  for (const p of candidates) { if (existsSync(p)) found.push(readFileSync(p)); }
   return found;
 }
 
 function svgToPng(svg, fontBuffers) {
-  const opts = {
-    font: {
-      loadSystemFonts: true,
-      fontBuffers: fontBuffers,
-    },
-  };
-  const resvg = new Resvg(svg, opts);
-  const pngData = resvg.render();
-  return Buffer.from(pngData.asPng());
+  const resvg = new Resvg(svg, { font: { loadSystemFonts: true, fontBuffers } });
+  return Buffer.from(resvg.render().asPng());
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// Clipboard Integration
+// Clipboard
 // ═══════════════════════════════════════════════════════════════════════
 
 function copyToClipboard(pngFilePath) {
-  const platform = process.platform;
-
-  if (platform === "darwin") {
-    const script = `set the clipboard to (read (POSIX file "${pngFilePath}") as «class PNGf»)`;
+  if (process.platform === "darwin") {
+    const script = `set the clipboard to (read (POSIX file "${pngFilePath}") as \u00ABclass PNGf\u00BB)`;
     execSync(`osascript -e '${script}'`, { timeout: 10000 });
-  } else if (platform === "linux") {
-    try {
-      execSync(`xclip -selection clipboard -t image/png -i "${pngFilePath}"`, { timeout: 10000 });
-    } catch {
-      try {
-        execSync(`xsel --clipboard --input < "${pngFilePath}"`, { timeout: 10000 });
-      } catch {
-        throw new Error("No clipboard tool found. Install xclip or xsel:\n  sudo apt install xclip");
-      }
-    }
+  } else if (process.platform === "linux") {
+    try { execSync(`xclip -selection clipboard -t image/png -i "${pngFilePath}"`, { timeout: 10000 }); }
+    catch { try { execSync(`xsel --clipboard --input < "${pngFilePath}"`, { timeout: 10000 }); }
+    catch { throw new Error("No clipboard tool found. Install xclip or xsel:\n  sudo apt install xclip"); } }
   } else {
-    throw new Error(`Unsupported platform: ${platform}. Only macOS and Linux are supported.`);
+    throw new Error(`Unsupported platform: ${process.platform}. Only macOS and Linux are supported.`);
   }
 }
 
@@ -299,36 +290,27 @@ function copyToClipboard(pngFilePath) {
 
 async function main() {
   let text;
-
-  // Read from file argument or stdin
   const filePath = process.argv[2];
   if (filePath) {
     text = readFileSync(filePath, "utf-8");
   } else {
-    // Read from stdin
     const chunks = [];
-    for await (const chunk of process.stdin) {
-      chunks.push(chunk);
-    }
+    for await (const chunk of process.stdin) chunks.push(chunk);
     text = Buffer.concat(chunks).toString("utf-8");
   }
 
   if (!text.trim()) {
-    console.error("Error: No input received.");
-    console.error("Usage: node copy-as-image.mjs <file>  OR  echo 'text' | node copy-as-image.mjs");
+    console.error("Error: No input. Usage: node copy-as-image.mjs <file>  OR  echo 'text' | node copy-as-image.mjs");
     process.exit(1);
   }
 
-  // Convert text → SVG → PNG
   const svg = textToSvg(text);
   const fontBuffers = findSystemFonts();
   const pngBuffer = svgToPng(svg, fontBuffers);
 
-  // Write PNG to temp file
   const tmpFile = join(tmpdir(), `claude-copy-as-image-${Date.now()}.png`);
   writeFileSync(tmpFile, pngBuffer);
 
-  // Copy to clipboard
   try {
     copyToClipboard(tmpFile);
     console.log(`Image copied to clipboard! (${pngBuffer.length} bytes)`);
@@ -341,7 +323,4 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(`Fatal error: ${err}`);
-  process.exit(1);
-});
+main().catch((err) => { console.error(`Fatal error: ${err}`); process.exit(1); });
