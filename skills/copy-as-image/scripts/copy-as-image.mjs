@@ -255,15 +255,34 @@ function textToSvg(text) {
 
 function findSystemFonts() {
   const candidates = process.platform === "darwin"
-    ? ["/System/Library/Fonts/Menlo.ttc", "/System/Library/Fonts/Courier.ttc", "/System/Library/Fonts/Supplemental/Courier New.ttf"]
-    : ["/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", "/usr/share/fonts/TTF/DejaVuSansMono.ttf", "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf", "/usr/share/fonts/truetype/ubuntu/UbuntuMono-R.ttf"];
-  const found = [];
-  for (const p of candidates) { if (existsSync(p)) found.push(readFileSync(p)); }
-  return found;
+    ? [
+        "/System/Library/Fonts/Menlo.ttc",
+        "/System/Library/Fonts/Monaco.ttf",
+        "/System/Library/Fonts/Courier.ttc",
+        "/System/Library/Fonts/Supplemental/Courier New.ttf",
+      ]
+    : [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+        "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+        "/usr/share/fonts/truetype/ubuntu/UbuntuMono-R.ttf",
+      ];
+  const fontFiles = [];
+  for (const p of candidates) { if (existsSync(p)) fontFiles.push(p); }
+  return fontFiles;
 }
 
-function svgToPng(svg, fontBuffers) {
-  const resvg = new Resvg(svg, { font: { loadSystemFonts: true, fontBuffers } });
+function svgToPng(svg, fontFiles) {
+  const resvg = new Resvg(svg, {
+    font: {
+      loadSystemFonts: false,
+      fontFiles: fontFiles,
+      defaultFontFamily: "Menlo",
+      serifFamily: "Menlo",
+      sansSerifFamily: "Menlo",
+      monospaceFamily: "Menlo",
+    },
+  });
   return Buffer.from(resvg.render().asPng());
 }
 
@@ -305,8 +324,8 @@ async function main() {
   }
 
   const svg = textToSvg(text);
-  const fontBuffers = findSystemFonts();
-  const pngBuffer = svgToPng(svg, fontBuffers);
+  const fontFiles = findSystemFonts();
+  const pngBuffer = svgToPng(svg, fontFiles);
 
   const tmpFile = join(tmpdir(), `claude-copy-as-image-${Date.now()}.png`);
   writeFileSync(tmpFile, pngBuffer);
