@@ -1,0 +1,10 @@
+{
+  "name": "claude-copy-as-image-plugin",
+  "version": "1.0.0",
+  "description": "Claude Code plugin: copy terminal output as a beautiful image to clipboard",
+  "license": "MIT",
+  "author": "chyroc",
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}
