@@ -10,7 +10,7 @@
  */
 
 import { Resvg } from "@resvg/resvg-js";
-import { readFileSync, writeFileSync, unlinkSync, existsSync } from "fs";
+import { readFileSync, writeFileSync, existsSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { execSync } from "child_process";
@@ -342,18 +342,20 @@ async function main() {
   const fontFiles = findSystemFonts();
   const pngBuffer = svgToPng(svg, fontFiles);
 
-  const tmpFile = join(tmpdir(), `claude-copy-as-image-${Date.now()}.png`);
-  writeFileSync(tmpFile, pngBuffer);
+  // Save PNG to a random temp file (kept for later use)
+  const rand = Math.random().toString(36).slice(2, 10);
+  const pngFile = join(tmpdir(), `claude-screenshot-${rand}.png`);
+  writeFileSync(pngFile, pngBuffer);
 
+  // Copy to clipboard
   try {
-    copyToClipboard(tmpFile);
+    copyToClipboard(pngFile);
     console.log(`Image copied to clipboard! (${pngBuffer.length} bytes)`);
+    console.log(`PNG saved to: ${pngFile}`);
   } catch (err) {
     console.error(`Failed to copy to clipboard: ${err}`);
-    console.log(`PNG saved to: ${tmpFile}`);
+    console.log(`PNG saved to: ${pngFile}`);
     process.exit(1);
-  } finally {
-    try { unlinkSync(tmpFile); } catch {}
   }
 }
 
