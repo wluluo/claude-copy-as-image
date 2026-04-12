@@ -1,52 +1,84 @@
 # claude-copy-as-image
 
-A Claude Code skill that copies Claude's response as a beautiful styled image to your clipboard.
+> Turn Claude's responses into beautiful, shareable images — right from your terminal.
+
+Ever wanted to share Claude's brilliant answer on Slack, Twitter, or in a presentation? Just type `/copy-as-image` and paste. That's it.
 
 ![Screenshot](screenshot.png)
 
-## Features
-
-- Converts Claude's markdown response to a styled PNG image
-- Dark terminal theme with **One Dark** syntax highlighting
-- macOS window chrome (red/yellow/green traffic lights)
-- Gradient background with soft drop shadow
-- CJK (Chinese/Japanese/Korean) text support
-- Auto word-wrap for long lines
-- Retina/HiDPI ready (2x resolution)
-- Only requires **Node.js** (no bun/deno/etc.)
-- One command: `/copy-as-image`
-
-## Install
+## Quick Start
 
 ```bash
 npx skills add chyroc/claude-copy-as-image -y -g
 ```
 
-Then use `/copy-as-image` in any Claude Code session.
+Then in any Claude Code session:
+
+```
+/copy-as-image
+```
+
+The image is copied to your clipboard. **Cmd+V** to paste anywhere.
+
+## What It Does
+
+`/copy-as-image` takes Claude's last meaningful response and turns it into a Carbon/Ray.so-style screenshot with:
+
+- **One Dark** syntax highlighting for code blocks
+- **macOS window chrome** — the familiar red/yellow/green traffic lights
+- **Gradient background** with a soft floating drop shadow
+- **Markdown rendering** — headings, bold, inline code, lists, links all styled
+- **CJK support** — Chinese, Japanese, Korean text renders correctly
+- **Auto word-wrap** — long lines wrap cleanly within the card
+- **Retina ready** — 2x resolution for crisp images on HiDPI displays
+
+## Use Cases
+
+- Share Claude's code explanations on **Slack** or **Discord**
+- Drop Claude's analysis into **Notion**, **Google Docs**, or **Confluence**
+- Add polished code screenshots to **presentations** or **blog posts**
+- Post Claude's answers on **Twitter/X** or **LinkedIn**
+- Save beautifully formatted responses for **documentation**
 
 ## Requirements
 
-- **Node.js** >= 18
-- **macOS**: Works out of the box (uses `osascript`)
-- **Linux**: Requires `xclip` or `xsel` (`sudo apt install xclip`)
+| | Requirement |
+|---|---|
+| Runtime | **Node.js** >= 18 |
+| macOS | Works out of the box |
+| Linux | `xclip` or `xsel` (`sudo apt install xclip`) |
 
-## How it works
+## How It Works
 
 ```
-Claude's markdown → parse → styled SVG → PNG (@resvg/resvg-js) → clipboard
+/copy-as-image
+     │
+     ▼
+Claude recalls last response
+     │
+     ▼
+Markdown → parse headings, code, lists, bold, links
+     │
+     ▼
+Render styled SVG (gradient bg + shadow + window chrome + One Dark theme)
+     │
+     ▼
+SVG → PNG via @resvg/resvg-js (pure WASM, zero native deps)
+     │
+     ▼
+PNG → system clipboard + saved to temp file
 ```
 
-1. Claude writes its last meaningful response to a temp file
-2. The script parses markdown into styled text spans (headings, bold, code, lists, links)
-3. Renders to SVG with gradient background, floating card, window chrome, and drop shadow
-4. Converts SVG to PNG using `@resvg/resvg-js` (pure JS/WASM, no native deps)
-5. Copies PNG to system clipboard and saves to a temp file
+## Standalone Usage
 
-## Standalone usage
+You can also use the script directly outside of Claude Code:
 
 ```bash
 cd skills/copy-as-image && npm install
 echo "# Hello **World**" | node scripts/copy-as-image.mjs
+
+# Or from a file
+node scripts/copy-as-image.mjs my-notes.md
 ```
 
 ## License
