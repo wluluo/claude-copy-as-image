@@ -5,3 +5,4 @@ bun.lock
 /tmp/
 .DS_Store
 .claude/
+log/
