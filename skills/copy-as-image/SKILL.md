@@ -24,35 +24,26 @@ Pick the most recent assistant message that has **meaningful multi-line content*
 
 ## Steps
 
-1. Write that response text to a randomly named temporary file:
+Do everything in a **single** Bash call. Use a timestamp-based temp file name (do NOT use mktemp with XXXXXX templates). Write the response, run the script, and clean up:
 
 ```bash
-TMPFILE=$(mktemp /tmp/claude-response-XXXXXX.md)
+TMPFILE="/tmp/claude-response-$(date +%s%N).md"
+SKILL_DIR="${CLAUDE_SKILL_DIR}"
+
 cat > "$TMPFILE" << 'CLAUDE_EOF'
 <paste the full text of the chosen response here>
 CLAUDE_EOF
-echo "$TMPFILE"
-```
 
-2. Run the copy-as-image script. First ensure dependencies are installed, then run:
+cd "$SKILL_DIR/scripts" && \
+  (test -d ../node_modules || npm install --prefix .. --omit=dev 2>/dev/null) && \
+  node copy-as-image.mjs "$TMPFILE"
 
-```bash
-cd "${CLAUDE_SKILL_DIR}/scripts" && (test -d ../node_modules || npm install --prefix .. --production) && node copy-as-image.mjs "$TMPFILE"
-```
-
-3. Clean up the temp markdown file (the PNG image is kept separately):
-
-```bash
 rm -f "$TMPFILE"
 ```
 
-4. The script outputs two things:
-   - Copies the image to the system clipboard
-   - Saves the PNG to a file and prints the path
-
-5. Tell the user:
-   - "Image copied to clipboard! Paste anywhere with Cmd+V (macOS) or Ctrl+V (Linux)."
-   - Show the saved PNG file path so they can find it later.
+After the command finishes, tell the user:
+- "Image copied to clipboard! Paste anywhere with Cmd+V (macOS) or Ctrl+V (Linux)."
+- Show the saved PNG file path from the script output.
 
 ## Important Notes
 
