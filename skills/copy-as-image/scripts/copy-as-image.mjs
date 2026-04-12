@@ -254,18 +254,33 @@ function textToSvg(text) {
 // ═══════════════════════════════════════════════════════════════════════
 
 function findSystemFonts() {
+  // Monospace fonts (primary) + CJK fallback fonts
   const candidates = process.platform === "darwin"
     ? [
+        // Monospace (English)
         "/System/Library/Fonts/Menlo.ttc",
         "/System/Library/Fonts/Monaco.ttf",
         "/System/Library/Fonts/Courier.ttc",
         "/System/Library/Fonts/Supplemental/Courier New.ttf",
+        // CJK fallback (Chinese/Japanese/Korean)
+        "/System/Library/Fonts/STHeiti Medium.ttc",
+        "/System/Library/Fonts/STHeiti Light.ttc",
+        "/System/Library/Fonts/Hiragino Sans GB.ttc",
+        "/System/Library/Fonts/Supplemental/Songti.ttc",
+        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
       ]
     : [
+        // Monospace (English)
         "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
         "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
         "/usr/share/fonts/truetype/ubuntu/UbuntuMono-R.ttf",
+        // CJK fallback (Chinese/Japanese/Korean)
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+        "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
       ];
   const fontFiles = [];
   for (const p of candidates) { if (existsSync(p)) fontFiles.push(p); }
