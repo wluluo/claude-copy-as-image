@@ -4,3 +4,4 @@ bun.lock
 *.svg
 /tmp/
 .DS_Store
+.claude/

@@ -1,6 +1,6 @@
 # claude-copy-as-image
 
-A Claude Code plugin that lets you copy Claude's terminal output as a beautiful styled image to your clipboard.
+A Claude Code skill that copies Claude's terminal output as a beautiful styled image to your clipboard.
 
 ## Features
 
@@ -11,25 +11,23 @@ A Claude Code plugin that lets you copy Claude's terminal output as a beautiful 
 
 ## Install
 
-### From GitHub
-
 ```bash
-/plugin marketplace add chyroc/claude-copy-as-image
-/plugin install claude-screenshot@chyroc-claude-copy-as-image
+npx skills add chyroc/claude-copy-as-image -y -g
 ```
 
-### Local development
+Then use `/copy-as-image` in any Claude Code session.
+
+### Install dependencies
+
+The script requires `@resvg/resvg-js`. After installing the skill, run:
 
 ```bash
-git clone https://github.com/chyroc/claude-copy-as-image.git
-claude --plugin-dir ./claude-copy-as-image
+cd ~/.claude/skills/copy-as-image && bun install
 ```
-
-Then use `/copy-as-image` in your Claude Code session.
 
 ## Requirements
 
-- **Runtime**: [Bun](https://bun.sh) (for running the TypeScript script)
+- **Runtime**: [Bun](https://bun.sh)
 - **macOS**: Works out of the box (uses `osascript`)
 - **Linux**: Requires `xclip` or `xsel` (`sudo apt install xclip`)
 
@@ -47,10 +45,8 @@ ANSI text → parseAnsi() → ansiToSvg() → @resvg/resvg-js → PNG → clipbo
 
 ## Standalone usage
 
-You can also use the script directly:
-
 ```bash
-echo -e "\033[1;34mHello\033[0m \033[32mWorld\033[0m" | bun scripts/copy-as-image.ts
+echo -e "\033[1;34mHello\033[0m \033[32mWorld\033[0m" | bun skills/copy-as-image/scripts/copy-as-image.ts
 ```
 
 ## License

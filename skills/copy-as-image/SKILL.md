@@ -1,7 +1,10 @@
 ---
+name: copy-as-image
+version: 1.0.0
 description: Copy Claude's last response as a beautiful terminal-style image to your clipboard. Use when you want to share Claude's output in Slack, docs, or presentations.
-disable-model-invocation: true
-allowed-tools: Bash(bun *), Bash(cat *)
+metadata:
+  requires:
+    bins: ["bun"]
 ---
 
 # Copy as Image
@@ -17,12 +20,12 @@ Capture the last Claude response as a styled terminal screenshot image and copy 
 3. Pipe that ANSI text content through the copy-as-image script:
 
 ```bash
-echo "$LAST_RESPONSE_TEXT" | bun "${CLAUDE_PLUGIN_ROOT}/scripts/copy-as-image.ts"
+echo "$LAST_RESPONSE_TEXT" | bun "${CLAUDE_SKILL_DIR}/scripts/copy-as-image.ts"
 ```
 
 4. If the script succeeds, tell the user: "Image copied to clipboard! You can paste it anywhere with Cmd+V (macOS) or Ctrl+V (Linux)."
 
-5. If the script fails, show the error message and suggest checking that dependencies are installed by running `cd "${CLAUDE_PLUGIN_ROOT}" && bun install`.
+5. If the script fails, show the error message and suggest checking that dependencies are installed by running `cd "${CLAUDE_SKILL_DIR}" && bun install`.
 
 ## Important Notes
 
