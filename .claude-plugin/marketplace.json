@@ -5,7 +5,7 @@
   },
   "plugins": [
     {
-      "name": "copy-as-image",
+      "name": "claude-screenshot",
       "source": "./",
       "description": "Copy Claude's terminal output as a beautiful styled image to clipboard"
     }

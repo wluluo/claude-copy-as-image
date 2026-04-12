@@ -15,7 +15,7 @@ A Claude Code plugin that lets you copy Claude's terminal output as a beautiful 
 
 ```bash
 /plugin marketplace add chyroc/claude-copy-as-image
-/plugin install copy-as-image@chyroc-claude-copy-as-image
+/plugin install claude-screenshot@chyroc-claude-copy-as-image
 ```
 
 ### Local development

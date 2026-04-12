@@ -254,7 +254,7 @@ without restarting the session.
 
 ```bash
 /plugin marketplace add chyroc/claude-copy-as-image
-/plugin install copy-as-image@chyroc-claude-copy-as-image
+/plugin install claude-screenshot@chyroc-claude-copy-as-image
 ```
 
 ### Installation Scopes

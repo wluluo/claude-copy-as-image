@@ -1,5 +1,5 @@
 {
-  "name": "copy-as-image",
+  "name": "claude-screenshot",
   "version": "1.0.0",
   "description": "Copy Claude's terminal output as a beautiful styled image to clipboard. Use /copy-as-image to capture the last response.",
   "author": {
