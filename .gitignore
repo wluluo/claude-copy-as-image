@@ -1,6 +1,5 @@
 node_modules/
 bun.lock
-*.png
 *.svg
 /tmp/
 .DS_Store
