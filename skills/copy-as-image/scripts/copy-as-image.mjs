@@ -10,7 +10,7 @@
  */
 
 import { Resvg } from "@resvg/resvg-js";
-import { readFileSync, writeFileSync, unlinkSync } from "fs";
+import { readFileSync, writeFileSync, unlinkSync, existsSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { execSync } from "child_process";
@@ -232,10 +232,38 @@ function textToSvg(text) {
 // SVG → PNG (via @resvg/resvg-js)
 // ═══════════════════════════════════════════════════════════════════════
 
-function svgToPng(svg) {
-  const resvg = new Resvg(svg, {
-    font: { loadSystemFonts: true },
-  });
+function findSystemFonts() {
+  // Common monospace font paths by platform
+  const candidates = process.platform === "darwin"
+    ? [
+        "/System/Library/Fonts/Menlo.ttc",
+        "/System/Library/Fonts/Courier.ttc",
+        "/System/Library/Fonts/Supplemental/Courier New.ttf",
+        "/System/Library/Fonts/Monaco.ttf",
+      ]
+    : [
+        // Linux common paths
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+        "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+        "/usr/share/fonts/truetype/ubuntu/UbuntuMono-R.ttf",
+      ];
+
+  const found = [];
+  for (const path of candidates) {
+    if (existsSync(path)) found.push(readFileSync(path));
+  }
+  return found;
+}
+
+function svgToPng(svg, fontBuffers) {
+  const opts = {
+    font: {
+      loadSystemFonts: true,
+      fontBuffers: fontBuffers,
+    },
+  };
+  const resvg = new Resvg(svg, opts);
   const pngData = resvg.render();
   return Buffer.from(pngData.asPng());
 }
@@ -293,7 +321,8 @@ async function main() {
 
   // Convert text → SVG → PNG
   const svg = textToSvg(text);
-  const pngBuffer = svgToPng(svg);
+  const fontBuffers = findSystemFonts();
+  const pngBuffer = svgToPng(svg, fontBuffers);
 
   // Write PNG to temp file
   const tmpFile = join(tmpdir(), `claude-copy-as-image-${Date.now()}.png`);
