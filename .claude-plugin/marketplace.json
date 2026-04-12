@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "copy-as-image",
-      "source": ".",
+      "source": "./",
       "description": "Copy Claude's terminal output as a beautiful styled image to clipboard"
     }
   ]
