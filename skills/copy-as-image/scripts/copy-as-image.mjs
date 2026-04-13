@@ -204,10 +204,18 @@ function parseInline(text) {
       const marker = text.slice(i, i + 2);
       const end = text.indexOf(marker, i + 2);
       if (end !== -1) { spans.push({ text: text.slice(i + 2, end), color: THEME.bold, bold: true }); i = end + 2; continue; }
+      // No closing marker found — treat as plain text and advance
+      spans.push({ text: marker, color: THEME.fg, bold: false });
+      i += 2;
+      continue;
     }
     if (text[i] === "`") {
       const end = text.indexOf("`", i + 1);
       if (end !== -1) { spans.push({ text: text.slice(i, end + 1), color: THEME.code, bold: false }); i = end + 1; continue; }
+      // No closing backtick — treat as plain text and advance
+      spans.push({ text: "`", color: THEME.fg, bold: false });
+      i += 1;
+      continue;
     }
     if (text[i] === "[") {
       const cb = text.indexOf("]", i);
@@ -219,6 +227,11 @@ function parseInline(text) {
     const start = i;
     while (i < text.length && text[i] !== "*" && text[i] !== "_" && text[i] !== "`" && text[i] !== "[") i++;
     if (i > start) spans.push({ text: text.slice(start, i), color: THEME.fg, bold: false });
+    // Fallback: consume any single unhandled character (e.g. lone _ or *)
+    if (i === start && i < text.length) {
+      spans.push({ text: text[i], color: THEME.fg, bold: false });
+      i++;
+    }
   }
   if (spans.length === 0) spans.push({ text, color: THEME.fg, bold: false });
   return spans;
